@@ -191,7 +191,7 @@ function radix_rsvp_preprocess_html(array &$variables): void {
     'accent_light'   => '#F2F6FB',
     'trace_primary'  => '#EDF2F7',
     'trace_accent'   => '#E2E8F0',
-  };
+  ];
 
   // Build an inline :root variable block.
   $inline_css = ":root {\n";
