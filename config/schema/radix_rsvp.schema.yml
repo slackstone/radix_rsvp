@@ -1,3 +1,32 @@
 radix_rsvp.settings:
-  type: theme_settings
-  label: 'radix_rsvp settings'
+  type: config_object
+  label: 'Radix RSVP settings'
+  mapping:
+    rsvp_mobile_logo:
+      type: integer
+      label: 'Mobile logo file ID'
+      nullable: true
+    rsvp_mobile_logo_invert:
+      type: integer
+      label: 'Mobile invert logo file ID'
+      nullable: true
+    rsvp_tablet_logo:
+      type: integer
+      label: 'Tablet logo file ID'
+      nullable: true
+    rsvp_tablet_logo_invert:
+      type: integer
+      label: 'Tablet invert logo file ID'
+      nullable: true
+    rsvp_desktop_logo:
+      type: integer
+      label: 'Desktop logo file ID'
+      nullable: true
+    rsvp_desktop_logo_invert:
+      type: integer
+      label: 'Desktop invert logo file ID'
+      nullable: true
+    rsvp_logo_alt:
+      type: string
+      label: 'Logo alt text'
+
