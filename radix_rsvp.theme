@@ -11,68 +11,46 @@ foreach (glob($includes_path) as $file) {
   require_once dirname(__FILE__) . '/includes/' . basename($file);
 }
 
-// Include the settings file if it exists.
+// Include the settings file if it exists (this will contain the form hook).
 if (file_exists(__DIR__ . '/radix_rsvp.settings.php')) {
   include_once __DIR__ . '/radix_rsvp.settings.php';
 }
 
 use Drupal\file\Entity\File;
-use Drupal\Core\Form\FormStateInterface;
 
 /**
  * Resolve a file ID (FID) or stream URI to a relative URL; fallback to a theme asset.
- *
- * @param int|string|null $value
- *   FID (int), or a URI like public://..., or NULL/empty.
- * @param string|null $fallback_rel
- *   Theme-relative fallback path, e.g. 'logos/rsvp-mobile.png'.
- *
- * @return string
- *   A relative URL suitable for <img src="">.
  */
 function _radix_rsvp_get_file_url($value, ?string $fallback_rel = NULL): string {
-  // 1) Managed File by ID.
   if (is_numeric($value) && (int) $value > 0) {
     if ($file = File::load((int) $value)) {
       $uri = $file->getFileUri();
       return file_url_transform_relative(\Drupal::service('file_url_generator')->generateString($uri));
     }
   }
-
-  // 2) Direct URI string (e.g., "public://logos/foo.png").
   if (is_string($value) && strpos($value, '://') !== FALSE) {
     return file_url_transform_relative(\Drupal::service('file_url_generator')->generateString($value));
   }
-
-  // 3) Fallback to a theme asset if provided.
   if ($fallback_rel) {
     $theme_path = drupal_get_path('theme', 'radix_rsvp');
     return base_path() . $theme_path . '/' . ltrim($fallback_rel, '/');
   }
-
   return '';
 }
 
 /**
  * Load logo & site-name image URLs (with theme fallbacks) + alt texts.
- *
- * Returns keys used in Twig:
- *   rsvp_logo_{mobile,tablet,desktop} (+ _invert)
- *   rsvp_site_name_{mobile,tablet,desktop} (+ _invert)
- *   rsvp_logo_alt_text, rsvp_logo_text_alt_text
  */
 function _radix_rsvp_load_images(): array {
   $sizes = ['mobile', 'tablet', 'desktop'];
   $out = [];
 
   foreach ($sizes as $size) {
-    // Theme setting keys (stored as FID or [FID]).
     $logo_key     = "rsvp_logo_{$size}";
     $logo_inv_key = "rsvp_logo_{$size}_invert";
     $name_key     = "rsvp_site_name_{$size}";
     $name_inv_key = "rsvp_site_name_{$size}_invert";
 
-    // Get values and normalize arrays to scalar.
     $logo_val     = theme_get_setting($logo_key);
     $logo_inv_val = theme_get_setting($logo_inv_key);
     $name_val     = theme_get_setting($name_key);
@@ -83,7 +61,6 @@ function _radix_rsvp_load_images(): array {
     $name_val     = is_array($name_val)     ? reset($name_val)     : $name_val;
     $name_inv_val = is_array($name_inv_val) ? reset($name_inv_val) : $name_inv_val;
 
-    // Resolve to URLs with theme fallbacks.
     $out["rsvp_logo_{$size}"] =
       _radix_rsvp_get_file_url($logo_val, "logos/rsvp-{$size}.png");
 
@@ -97,7 +74,6 @@ function _radix_rsvp_load_images(): array {
       _radix_rsvp_get_file_url($name_inv_val, "logos/rsvp-name-{$size}-invert.png");
   }
 
-  // Alt text fallbacks.
   $out['rsvp_logo_alt_text']      = theme_get_setting('rsvp_logo_alt_text') ?: 'RSVP System';
   $out['rsvp_logo_text_alt_text'] = theme_get_setting('rsvp_logo_text_alt_text') ?: 'RSVP System';
 
@@ -105,129 +81,21 @@ function _radix_rsvp_load_images(): array {
 }
 
 /**
- * Implements hook_form_system_theme_settings_alter().
- *
- * Ensures managed_file defaults are arrays of FIDs and saves files as permanent.
- */
-function radix_rsvp_form_system_theme_settings_alter(&$form, FormStateInterface $form_state) {
-  $form['rsvp_logo_settings'] = [
-    '#type' => 'details',
-    '#title' => t('RSVP System Logo Settings'),
-    '#open' => TRUE,
-  ];
-
-  $uploads = [
-    // Logos
-    'rsvp_logo_mobile'              => t('RSVP Mobile Logo'),
-    'rsvp_logo_mobile_invert'       => t('RSVP Mobile Inverted Scroll Logo'),
-    'rsvp_logo_tablet'              => t('RSVP Tablet Logo'),
-    'rsvp_logo_tablet_invert'       => t('RSVP Tablet Inverted Scroll Logo'),
-    'rsvp_logo_desktop'             => t('RSVP Desktop Logo'),
-    'rsvp_logo_desktop_invert'      => t('RSVP Desktop Inverted Scroll Logo'),
-    // Site-name images
-    'rsvp_site_name_mobile'         => t('RSVP Mobile Site-name Image'),
-    'rsvp_site_name_mobile_invert'  => t('RSVP Mobile Site-name (Invert)'),
-    'rsvp_site_name_tablet'         => t('RSVP Tablet Site-name Image'),
-    'rsvp_site_name_tablet_invert'  => t('RSVP Tablet Site-name (Invert)'),
-    'rsvp_site_name_desktop'        => t('RSVP Desktop Site-name Image'),
-    'rsvp_site_name_desktop_invert' => t('RSVP Desktop Site-name (Invert)'),
-  ];
-
-  foreach ($uploads as $key => $label) {
-    // managed_file wants an ARRAY of FIDs for #default_value.
-    $stored  = theme_get_setting($key, 'radix_rsvp'); // int|null or array
-    $default = is_array($stored) ? $stored : ($stored ? [(int) $stored] : NULL);
-
-    $form['rsvp_logo_settings'][$key] = [
-      '#type' => 'managed_file',
-      '#title' => $label,
-      '#default_value' => $default,
-      '#upload_location' => 'public://logos',
-      '#upload_validators' => [
-        // D10.2+/D11 validator style (constraint name).
-        'FileExtension' => ['extensions' => 'png jpg jpeg svg webp'],
-      ],
-      '#description' => t('Upload the image to be used for this breakpoint/state.'),
-    ];
-  }
-
-  $form['rsvp_logo_settings']['rsvp_logo_alt_text'] = [
-    '#type' => 'textfield',
-    '#title' => t('Logo Alt Text'),
-    '#default_value' => theme_get_setting('rsvp_logo_alt_text', 'radix_rsvp') ?: 'RSVP System',
-  ];
-  $form['rsvp_logo_settings']['rsvp_logo_text_alt_text'] = [
-    '#type' => 'textfield',
-    '#title' => t('Site-name Image Alt Text'),
-    '#default_value' => theme_get_setting('rsvp_logo_text_alt_text', 'radix_rsvp') ?: 'RSVP System',
-  ];
-
-  // Save handler.
-  $form['#submit'][] = 'radix_rsvp_theme_settings_submit';
-}
-
-/**
- * Custom submit handler to set uploaded files permanent and store FIDs.
- */
-function radix_rsvp_theme_settings_submit($form, FormStateInterface $form_state) {
-  $keys = [
-    'rsvp_logo_mobile',
-    'rsvp_logo_mobile_invert',
-    'rsvp_logo_tablet',
-    'rsvp_logo_tablet_invert',
-    'rsvp_logo_desktop',
-    'rsvp_logo_desktop_invert',
-    'rsvp_site_name_mobile',
-    'rsvp_site_name_mobile_invert',
-    'rsvp_site_name_tablet',
-    'rsvp_site_name_tablet_invert',
-    'rsvp_site_name_desktop',
-    'rsvp_site_name_desktop_invert',
-  ];
-
-  $config = \Drupal::configFactory()->getEditable('radix_rsvp.settings');
-
-  foreach ($keys as $key) {
-    // managed_file returns an ARRAY of FIDs; pick the first if present.
-    $arr = (array) $form_state->getValue($key);
-    $fid = $arr ? (int) reset($arr) : 0;
-
-    if ($fid && ($file = File::load($fid))) {
-      $file->setPermanent();
-      $file->save();
-      $config->set($key, $fid);  // store as INT in config
-    } else {
-      $config->set($key, NULL);
-    }
-  }
-
-  $config
-    ->set('rsvp_logo_alt_text', $form_state->getValue('rsvp_logo_alt_text') ?: 'RSVP System')
-    ->set('rsvp_logo_text_alt_text', $form_state->getValue('rsvp_logo_text_alt_text') ?: 'RSVP System')
-    ->save();
-}
-
-/**
  * Implements hook_preprocess_HOOK() for block.html.twig.
  */
 function radix_rsvp_preprocess_block(array &$variables): void {
-  // Add is_front variable to block templates.
   $variables['is_front'] = \Drupal::service('path.matcher')->isFrontPage();
 
-  // Fetch logo and site name images and ALT texts.
   $variables = array_merge($variables, _radix_rsvp_load_images());
 
-  // Attach the FullCalendar fix library for the calendar block.
   if (!empty($variables['plugin_id']) && $variables['plugin_id'] === 'views_block:calendar-block_1') {
     $variables['#attached']['library'][] = 'radix_rsvp/fullcalendar_custom_fix';
   }
 
-  // Optional debug for a specific custom block type.
   if (!empty($variables['plugin_id']) && $variables['plugin_id'] === 'block_content:splash_image') {
     \Drupal::logger('splash_image_debug')->debug('Condition met: plugin_id matches block_content:splash_image');
   }
 
-  // If the block is a "splash_image" content block, extract media URLs.
   if (isset($variables['content']['#block_content']) && $variables['content']['#block_content']->bundle() === 'splash_image') {
     $block_content = $variables['content'];
 
@@ -237,7 +105,6 @@ function radix_rsvp_preprocess_block(array &$variables): void {
         if ($media && $media->hasField('field_media_image') && !$media->get('field_media_image')->isEmpty()) {
           $file = $media->get('field_media_image')->entity;
           if ($file) {
-            // Absolute URL (ok for hero/splash usage).
             return \Drupal::service('file_url_generator')->generateAbsoluteString($file->getFileUri());
           }
         }
@@ -256,13 +123,11 @@ function radix_rsvp_preprocess_block(array &$variables): void {
  * Implements hook_preprocess_HOOK() for the page template.
  */
 function radix_rsvp_preprocess_page(array &$variables): void {
-  // Provide logo + site-name URLs and alt texts to page templates.
   $images = _radix_rsvp_load_images();
   foreach ($images as $key => $value) {
     $variables[$key] = $value;
   }
 
-  // Load the main menu tree.
   $menu_name = 'main';
   $menu_tree = \Drupal::menuTree();
   $parameters = $menu_tree->getCurrentRouteMenuTreeParameters($menu_name);
@@ -285,7 +150,6 @@ function radix_rsvp_preprocess_page(array &$variables): void {
  * Implements hook_preprocess_html().
  */
 function radix_rsvp_preprocess_html(array &$variables): void {
-  // Color tokens and defaults.
   $colors = [
     'dark_primary'   => '#E2E8F0',
     'accent_primary' => '#E2E8F0',
@@ -296,7 +160,6 @@ function radix_rsvp_preprocess_html(array &$variables): void {
     'trace_accent'   => '#E2E8F0',
   ];
 
-  // Build an inline :root variable block.
   $inline_css = ":root {\n";
   foreach ($colors as $key => $default) {
     $value = theme_get_setting("color_{$key}") ?: $default;
@@ -305,7 +168,6 @@ function radix_rsvp_preprocess_html(array &$variables): void {
   }
   $inline_css .= "}";
 
-  // Attach the inline CSS to the <head>.
   $variables['#attached']['html_head'][] = [
     [
       '#type' => 'html_tag',
