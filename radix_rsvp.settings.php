@@ -27,7 +27,7 @@ function radix_rsvp_form_system_theme_settings_alter(&$form, FormStateInterface 
       '#default_value' => theme_get_setting("rsvp_logo_{$size}"),
       '#upload_location' => 'public://theme/rsvp_logos/',
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg svg gif'],
+        'FileExtension' => ['png jpg jpeg svg gif'],
       ],
     ];
 
@@ -39,7 +39,7 @@ function radix_rsvp_form_system_theme_settings_alter(&$form, FormStateInterface 
       '#default_value' => theme_get_setting("rsvp_logo_{$size}_invert"),
       '#upload_location' => 'public://theme/rsvp_logos/',
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg svg gif'],
+        'FileExtension' => ['png jpg jpeg svg gif'],
       ],
     ];
 
@@ -75,7 +75,7 @@ function radix_rsvp_form_system_theme_settings_alter(&$form, FormStateInterface 
       '#default_value' => theme_get_setting("rsvp_site_name_{$size}"),
       '#upload_location' => 'public://theme/rsvp_site_names/',
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg svg gif'],
+        'FileExtension' => ['png jpg jpeg svg gif'],
       ],
     ];
 
@@ -87,7 +87,7 @@ function radix_rsvp_form_system_theme_settings_alter(&$form, FormStateInterface 
       '#default_value' => theme_get_setting("rsvp_site_name_{$size}_invert"),
       '#upload_location' => 'public://theme/rsvp_site_names/',
       '#upload_validators' => [
-        'file_validate_extensions' => ['png jpg jpeg svg gif'],
+        'FileExtension' => ['png jpg jpeg svg gif'],
       ],
     ];
 
